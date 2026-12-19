@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Toko Kue ANEKA RASA - Order Online</title>
+  <style>
+    :root { --primary: #b45309; --bg: #fffbeb; --card: #ffffff; --text: #1f2937; }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 100px; }
+    header { background: var(--primary); color: #fff; padding: 20px; text-align: center; }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    header p { margin: 5px 0 0; font-size: 0.9rem; opacity: 0.9; }
+    .container { max-width: 900px; margin: 20px auto; padding: 0 15px; }
+    .info-bar { background: #fef3c7; border: 1px solid #f59e0b; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 0.9rem; }
+    h2.cat-title { border-bottom: 2px solid var(--primary); padding-bottom: 5px; margin-top: 25px; color: var(--primary); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .card { background: var(--card); padding: 14px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; }
+    .prod-name { font-weight: 700; font-size: 0.95rem; }
+    .prod-price { font-size: 0.85rem; color: #4b5563; margin-top: 4px; }
+    .prod-price .active-price { color: var(--primary); font-weight: 700; }
+    .qty-box { display: flex; align-items: center; gap: 6px; }
+    .qty-box button { width: 28px; height: 28px; border: none; background: var(--primary); color: #fff; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .qty-box input { width: 38px; text-align: center; border: 1px solid #d1d5db; border-radius: 6px; padding: 4px; }
+    .checkout-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; box-shadow: 0 -2px 10px rgba(0,0,0,0.12); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: bold; }
+    .badge-normal { background: #e5e7eb; color: #374151; }
+    .badge-reseller { background: #16a34a; color: #fff; }
+    .btn-primary { background: var(--primary); color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; padding: 15px; z-index: 20; }
+    .modal-content { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; }
+    .admin-link { display: block; text-align: center; margin: 30px 0 10px; color: #9ca3af; font-size: 0.8rem; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>TOKO KUE ANEKA RASA</h1>
+  <p>Pesan kue kering favorit Anda • Harga Reseller otomatis untuk order minimal 24 pcs!</p>
+</header>
+
+<div class="container">
+  <div class="info-bar" id="statusPromo">
+    <strong>Info Harga:</strong> Order &lt; 24 pcs = <b>Harga Normal</b> | Order ≥ 24 pcs = <b>Harga Reseller</b> (Otomatis berubah).
+  </div>
+  <div id="catalog"></div>
+  <a href="admin.html" class="admin-link">Login Admin</a>
+</div>
+
+<div class="checkout-bar">
+  <div>
+    <div>Total: <strong id="barTotalPcs">0</strong> pcs <span id="barBadge" class="badge badge-normal">Harga Normal</span></div>
+    <div style="font-size: 1.1rem; font-weight: bold; color: var(--primary);" id="barTotalHarga">Rp 0</div>
+  </div>
+  <button class="btn-primary" onclick="openCheckout()">Checkout Sekarang</button>
+</div>
+
+<!-- Modal Form Data Diri -->
+<div class="modal" id="checkoutModal">
+  <div class="modal-content">
+    <h3 style="margin-top:0;">Form Checkout</h3>
+    <div id="ringkasanOrder" style="font-size:0.85rem; background:#f9fafb; padding:10px; border-radius:6px; margin-bottom:12px;"></div>
+    <form id="orderForm">
+      <div class="form-group"><label>Nama Lengkap *</label><input type="text" id="custNama" required></div>
+      <div class="form-group"><label>No. WhatsApp *</label><input type="tel" id="custWa" placeholder="08..." required></div>
+      <div class="form-group"><label>Alamat Lengkap *</label><textarea id="custAlamat" rows="2" required></textarea></div>
+      <div class="form-group"><label>Catatan (Opsional)</label><input type="text" id="custCatatan" placeholder="Contoh: Kirim tanggal ..."></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="closeCheckout()" style="padding:10px 14px; border:1px solid #d1d5db; background:#fff; border-radius:8px; cursor:pointer;">Batal</button>
+        <button type="submit" class="btn-primary" id="btnSubmit">Kirim & Ke WhatsApp</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+  let cart = {};
+  PRODUCTS.forEach(p => cart[p.id] = 0);
+
+  function formatRp(n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); }
+
+  function getTotals() {
+    let totalPcs = 0;
+    Object.values(cart).forEach(q => totalPcs += q);
+    const isReseller = totalPcs >= CONFIG.MIN_RESELLER_QTY;
+    let totalHarga = 0;
+    let items = [];
+    PRODUCTS.forEach(p => {
+      if (cart[p.id] > 0) {
+        const harga = isReseller ? p.hargaReseller : p.hargaNormal;
+        totalHarga += harga * cart[p.id];
+        items.push({ id: p.id, nama: p.nama, qty: cart[p.id], harga, subtotal: harga * cart[p.id] });
+      }
+    });
+    return { totalPcs, isReseller, totalHarga, items };
+  }
+
+  function renderCatalog() {
+    const { isReseller } = getTotals();
+    const categories = [...new Set(PRODUCTS.map(p => p.kategori))];
+    const container = document.getElementById('catalog');
+    container.innerHTML = '';
+
+    categories.forEach(cat => {
+      const h2 = document.createElement('h2');
+      h2.className = 'cat-title';
+      h2.textContent = cat;
+      container.appendChild(h2);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+
+      PRODUCTS.filter(p => p.kategori === cat).forEach(p => {
+        const activePrice = isReseller ? p.hargaReseller : p.hargaNormal;
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div>
+            <div class="prod-name">${p.nama}</div>
+            <div class="prod-price">
+              <span class="active-price">${formatRp(activePrice)}</span>
+              ${isReseller ? `<br><small style="text-decoration:line-through;color:#9ca3af;">${formatRp(p.hargaNormal)}</small>` : `<br><small>Reseller: ${formatRp(p.hargaReseller)}</small>`}
+            </div>
+          </div>
+          <div class="qty-box">
+            <button onclick="updateQty(${p.id}, -1)">-</button>
+            <input type="number" min="0" value="${cart[p.id]}" onchange="setQty(${p.id}, this.value)">
+            <button onclick="updateQty(${p.id}, 1)">+</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    });
+    updateBar();
+  }
+
+  function updateQty(id, delta) {
+    cart[id] = Math.max(0, (cart[id] || 0) + delta);
+    renderCatalog();
+  }
+
+  function setQty(id, val) {
+    cart[id] = Math.max(0, parseInt(val) || 0);
+    renderCatalog();
+  }
+
+  function updateBar() {
+    const { totalPcs, isReseller, totalHarga } = getTotals();
+    document.getElementById('barTotalPcs').textContent = totalPcs;
+    document.getElementById('barTotalHarga').textContent = formatRp(totalHarga);
+    const badge = document.getElementById('barBadge');
+    if (isReseller) {
+      badge.textContent = 'Harga Reseller';
+      badge.className = 'badge badge-reseller';
+    } else {
+      badge.textContent = `Harga Normal (${CONFIG.MIN_RESELLER_QTY - totalPcs} pcs lagi ke Reseller)`;
+      badge.className = 'badge badge-normal';
+    }
+  }
+
+  function openCheckout() {
+    const { totalPcs, isReseller, totalHarga, items } = getTotals();
+    if (totalPcs === 0) return alert('Pilih minimal 1 kue terlebih dahulu!');
+    let html = `<b>Tipe:</b> ${isReseller ? 'Reseller' : 'Pelanggan Biasa'} (${totalPcs} pcs)<br>`;
+    items.forEach(i => html += `• ${i.nama} x ${i.qty} = ${formatRp(i.subtotal)}<br>`);
+    html += `<b>Total Bayar: ${formatRp(totalHarga)}</b>`;
+    document.getElementById('ringkasanOrder').innerHTML = html;
+    document.getElementById('checkoutModal').style.display = 'flex';
+  }
+
+  function closeCheckout() { document.getElementById('checkoutModal').style.display = 'none'; }
+
+  document.getElementById('orderForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmit');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+
+    const { totalPcs, isReseller, totalHarga, items } = getTotals();
+    const payload = {
+      action: 'create',
+      nama: document.getElementById('custNama').value.trim(),
+      wa: document.getElementById('custWa').value.trim(),
+      alamat: document.getElementById('custAlamat').value.trim(),
+      catatan: document.getElementById('custCatatan').value.trim(),
+      tipe: isReseller ? 'Reseller' : 'Pelanggan Biasa',
+      totalPcs, totalHarga, items
+    };
+
+    try {
+      const res = await fetch(CONFIG.SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      const orderId = result.id || 'BARU';
+
+      let waText = `*ORDER BARU - TOKO KUE ANEKA RASA*\n`;
+      waText += `ID: ${orderId}\nNama: ${payload.nama}\nNo WA: ${payload.wa}\nAlamat: ${payload.alamat}\nTipe: ${payload.tipe}\n\n*Pesanan:*\n`;
+      items.forEach(i => waText += `- ${i.nama} (${i.qty} pcs) = ${formatRp(i.subtotal)}\n`);
+      waText += `\n*Total Pcs:* ${totalPcs} pcs\n*Total Bayar:* ${formatRp(totalHarga)}\nCatatan: ${payload.catatan || '-'}`;
+
+      window.open(`https://wa.me/${CONFIG.ADMIN_WA}?text=${encodeURIComponent(waText)}`, '_blank');
+      alert('Pesanan berhasil disimpan & diarahkan ke WhatsApp Admin!');
+      PRODUCTS.forEach(p => cart[p.id] = 0);
+      closeCheckout();
+      renderCatalog();
+    } catch (err) {
+      alert('Gagal menyimpan pesanan. Pastikan SCRIPT_URL sudah benar.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Kirim & Ke WhatsApp';
+    }
+  });
+
+  renderCatalog();
+</script>
+</body>
+</html>
