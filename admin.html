@@ -263,12 +263,16 @@
       </div>
     `).join('');
 
-    const area = document.getElementById('printArea');
+        const area = document.getElementById('printArea');
     area.innerHTML = `
       <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px;">
-        <div style="font-size:14px;font-weight:bold;letter-spacing:0.5px;">ANEKA RASA</div>
-        <div style="font-size:10px;">STRUK / INVOICE PESANAN</div>
+        <img src="logo.png" alt="Logo Aneka Rasa" style="width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 4px;">
+        <div style="font-size:13.5px;font-weight:bold;letter-spacing:0.6px;">ANEKA RASA</div>
+        <div style="font-size:10px;line-height:1.3;">Jl. Saparako, Majalaya - Kab. Bandung</div>
+        <div style="font-size:10px;line-height:1.3;">Web : anekarasa.vercel.app</div>
+        <div style="font-size:10px;line-height:1.3;">Telp. - Fax.</div>
       </div>
+
 
       <div style="font-size:10.5px;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px;">
         <div>ID      : ${escapeHtml(o.ID)}</div>
