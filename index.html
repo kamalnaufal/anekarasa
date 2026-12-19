@@ -27,12 +27,14 @@
     .badge-normal { background: #e5e7eb; color: #374151; }
     .badge-reseller { background: #16a34a; color: #fff; }
     .btn-primary { background: var(--primary); color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .btn-wa { display: inline-block; background: #16a34a; color: #fff; text-decoration: none; padding: 10px 14px; border-radius: 8px; font-weight: bold; margin-top: 10px; }
     .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; padding: 15px; z-index: 20; }
     .modal-content { background: #fff; padding: 20px; border-radius: 12px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto; }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
     .form-group input, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; }
     .admin-link { display: block; text-align: center; margin: 30px 0 10px; color: #9ca3af; font-size: 0.8rem; text-decoration: none; }
+    .wa-fallback { display: none; margin-top: 12px; padding: 12px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; font-size: 0.85rem; }
   </style>
 </head>
 <body>
@@ -69,10 +71,14 @@
       <div class="form-group"><label>Alamat Lengkap *</label><textarea id="custAlamat" rows="2" required></textarea></div>
       <div class="form-group"><label>Catatan (Opsional)</label><input type="text" id="custCatatan" placeholder="Contoh: Kirim tanggal ..."></div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button type="button" onclick="closeCheckout()" style="padding:10px 14px; border:1px solid #d1d5db; background:#fff; border-radius:8px; cursor:pointer;">Batal</button>
+        <button type="button" onclick="closeCheckout()" style="padding:10px 14px; border:1px solid #d1d5db; background:#fff; border-radius:8px; cursor:pointer;">Tutup</button>
         <button type="submit" class="btn-primary" id="btnSubmit">Kirim & Ke WhatsApp</button>
       </div>
     </form>
+    <div class="wa-fallback" id="waFallback">
+      <div><strong>Pesanan sudah tersimpan!</strong> Jika WhatsApp tidak terbuka otomatis, klik tombol di bawah:</div>
+      <a id="waManualLink" class="btn-wa" href="#" target="_blank" rel="noopener noreferrer">Buka WhatsApp Admin</a>
+    </div>
   </div>
 </div>
 
@@ -82,6 +88,13 @@
   PRODUCTS.forEach(p => cart[p.id] = 0);
 
   function formatRp(n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); }
+
+  function normalizePhone(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) return '62' + digits.slice(1);
+    return digits;
+  }
 
   function getTotals() {
     let totalPcs = 0;
@@ -166,6 +179,7 @@
   function openCheckout() {
     const { totalPcs, isReseller, totalHarga, items } = getTotals();
     if (totalPcs === 0) return alert('Pilih minimal 1 kue terlebih dahulu!');
+    document.getElementById('waFallback').style.display = 'none';
     let html = `<b>Tipe:</b> ${isReseller ? 'Reseller' : 'Pelanggan Biasa'} (${totalPcs} pcs)<br>`;
     items.forEach(i => html += `• ${i.nama} x ${i.qty} = ${formatRp(i.subtotal)}<br>`);
     html += `<b>Total Bayar: ${formatRp(totalHarga)}</b>`;
@@ -178,9 +192,15 @@
   document.getElementById('orderForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const btn = document.getElementById('btnSubmit');
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+    document.getElementById('waFallback').style.display = 'none';
+
+    // Reservasi tab di dalam gestur klik agar tidak diblokir popup blocker Chrome
+    const waTab = window.open('', '_blank');
 
     const { totalPcs, isReseller, totalHarga, items } = getTotals();
+    const adminWa = normalizePhone(CONFIG.ADMIN_WA);
     const payload = {
       action: 'create',
       nama: document.getElementById('custNama').value.trim(),
@@ -188,7 +208,9 @@
       alamat: document.getElementById('custAlamat').value.trim(),
       catatan: document.getElementById('custCatatan').value.trim(),
       tipe: isReseller ? 'Reseller' : 'Pelanggan Biasa',
-      totalPcs, totalHarga, items
+      totalPcs,
+      totalHarga,
+      items
     };
 
     try {
@@ -204,15 +226,38 @@
       items.forEach(i => waText += `- ${i.nama} (${i.qty} pcs) = ${formatRp(i.subtotal)}\n`);
       waText += `\n*Total Pcs:* ${totalPcs} pcs\n*Total Bayar:* ${formatRp(totalHarga)}\nCatatan: ${payload.catatan || '-'}`;
 
-      window.open(`https://wa.me/${CONFIG.ADMIN_WA}?text=${encodeURIComponent(waText)}`, '_blank');
-      alert('Pesanan berhasil disimpan & diarahkan ke WhatsApp Admin!');
+      const waUrl = `https://api.whatsapp.com/send?phone=${adminWa}&text=${encodeURIComponent(waText)}`;
+
+      let opened = false;
+      if (waTab && !waTab.closed) {
+        try {
+          waTab.location.replace(waUrl);
+          opened = true;
+        } catch {
+          opened = false;
+        }
+      }
+
+      const manualLink = document.getElementById('waManualLink');
+      manualLink.href = waUrl;
+
       PRODUCTS.forEach(p => cart[p.id] = 0);
-      closeCheckout();
       renderCatalog();
+      document.getElementById('orderForm').reset();
+
+      if (opened) {
+        closeCheckout();
+        alert('Pesanan berhasil disimpan & diarahkan ke WhatsApp Admin!');
+      } else {
+        document.getElementById('waFallback').style.display = 'block';
+        alert('Pesanan berhasil disimpan! Popup WhatsApp diblokir browser, silakan klik tombol "Buka WhatsApp Admin".');
+      }
     } catch (err) {
+      if (waTab && !waTab.closed) waTab.close();
       alert('Gagal menyimpan pesanan. Pastikan SCRIPT_URL sudah benar.');
     } finally {
-      btn.disabled = false; btn.textContent = 'Kirim & Ke WhatsApp';
+      btn.disabled = false;
+      btn.textContent = 'Kirim & Ke WhatsApp';
     }
   });
 
